@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sunfold · A pocket sundial</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f8f3e6;color:#183e37;font:16px system-ui}
+main{width:min(960px,90%);margin:5vh auto}
+header,footer,label,section{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header,footer{border-block-end:1px solid #b8bca8;padding:18px 0}
+footer{border-block:1px solid #b8bca8;border-bottom:0;font-size:14px}
+strong,small{letter-spacing:.14em;font-size:12px;text-transform:uppercase}
+strong:before{content:"✳";color:#cf5127;font-size:28px;vertical-align:middle;margin-right:8px}
+section{padding:4vh 0;gap:6%}
+svg{width:54%;display:block}
+article{flex:1}
+h1{font:normal clamp(54px,7vw,84px) Georgia;letter-spacing:-.06em;margin:0}
+p{line-height:1.55;margin:8px 0 24px}
+label{font-size:15px;font-weight:600}
+input,select{width:100%;accent-color:#bf4923;margin:12px 0 22px;cursor:pointer}
+select{padding:10px;background:transparent;color:inherit;border:1px solid #a7ae9d;border-radius:6px;font:inherit}
+output{font-variant-numeric:tabular-nums;color:#ad3c16}
+#result{background:#173e37;color:#fff6dd;padding:18px;border-radius:8px;line-height:1.6}
+@media(max-width:700px){main{margin:0 auto}section{flex-direction:column;padding:14px 0;gap:12px}article{width:100%}svg{width:min(100%,340px)}footer{display:block}p{margin-bottom:14px}}
+</style>
+<main>
+<header><strong>Sunfold</strong><small>Pocket sundial</small></header>
+<section>
+<svg viewBox="-200 -200 400 400" role="img" aria-label="Overhead shadow of a one metre post, with north at the top">
+<circle r="197" fill="#ebe5d1"/>
+<g fill="none" stroke="#b5b69e">
+<circle r="165"/><circle r="110"/><circle r="55"/>
+<path d="M-165 0H165M0-165V165" stroke-dasharray="3 4"/>
+</g>
+<g id="ticks" stroke="#45685a"/>
+<g fill="#183e37" text-anchor="middle" font-family="system-ui" font-size="12">
+<text y="-177">N</text><text y="186">S</text><text x="-181" y="4">W</text><text x="181" y="4">E</text>
+</g>
+<clipPath id="rim"><circle r="165"/></clipPath>
+<g clip-path="url(#rim)">
+<path id="trail" fill="none" stroke="#c65023" stroke-width="2" stroke-dasharray="2 5"/>
+<line id="hand" x1="0" y1="0" stroke="#173e37" stroke-width="10" stroke-linecap="round"/>
+</g>
+<circle r="10" fill="#ed702c" stroke="#fff7de" stroke-width="3"/>
+</svg>
+<article>
+<h1>Sunfold</h1>
+<p>Move the sun through a day. Follow the shadow of a one-metre post across the dial.</p>
+<label for="time">Solar time <output id="clock"></output></label>
+<input id="time" type="range" min="240" max="1200" step="5" value="900">
+<label for="lat">Latitude <output id="place"></output></label>
+<input id="lat" type="range" min="-70" max="70" value="24">
+<label for="season">Season marker</label>
+<select id="season"><option value="0">March / September equinox</option><option value="23.44">June solstice</option><option value="-23.44">December solstice</option></select>
+<div id="result" role="status"></div>
+</article>
+</section>
+<footer><span>Each ring marks one metre. Longer shadows extend past the rim.</span><span>Orange dots trace the day’s shadow tip.</span></footer>
+</main>
+<script src="sun.js"></script>
+<script>
+const get = id => document.getElementById(id)
+get('ticks').innerHTML = Array.from({length:72}, (_,i) =>
+  '<path transform="rotate('+i*5+')" d="M0 -165v'+(i%6 ? 4 : 10)+'"/>').join('')
+
+function draw() {
+  const minutes = +get('time').value, lat = +get('lat').value
+  const at = hour => shadow(lat, +get('season').value, hour)
+  get('clock').value = String(Math.floor(minutes/60)).padStart(2,'0') + ':' + String(minutes%60).padStart(2,'0')
+  get('place').value = Math.abs(lat)+'°'+(lat > 0 ? ' N' : lat < 0 ? ' S' : '')
+  let path = '', move = true
+  for (let i=0; i<=288; i++) {
+    const tip = at(i/12)
+    if (!tip || Math.hypot(tip.x,tip.y)>4) { move=true; continue }
+    path += (move?'M':'L') + tip.x*55 + ' ' + tip.y*55
+    move=false
+  }
+  get('trail').setAttribute('d',path)
+  const tip = at(minutes/60), hand = get('hand')
+  hand.style.display = tip ? '' : 'none'
+  if (!tip) {
+    get('result').textContent = 'Sun at or below the horizon'
+    return
+  }
+  hand.setAttribute('x2',tip.x*55)
+  hand.setAttribute('y2',tip.y*55)
+  get('result').textContent = 'Shadow '+Math.hypot(tip.x,tip.y).toFixed(2)+' m  ·  Sun altitude '+tip.altitude.toFixed(1)+'°'
+}
+document.addEventListener('input',draw)
+draw()
+</script>
+</html>
